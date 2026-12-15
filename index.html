@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Orion Vision OS - Personal Spatial UI</title>
+  <title>Orion Vision OS - Spatial Pro v2</title>
   <style>
     * {
       box-sizing: border-box;
@@ -22,12 +22,12 @@
       color: #fff;
     }
 
-    /* شاشة البدء لطلب أذونات الكاميرا والمستشعرات وملء الشاشة */
+    /* شاشة البدء */
     #start-overlay {
       position: fixed;
       inset: 0;
       z-index: 9999;
-      background: radial-gradient(circle at center, #141e30, #070b14);
+      background: radial-gradient(circle at center, #1e293b, #050811);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -37,40 +37,34 @@
     }
 
     #start-overlay h1 {
-      font-size: 1.8rem;
+      font-size: 1.9rem;
       margin-bottom: 10px;
-      letter-spacing: 1px;
-      background: linear-gradient(90deg, #60a5fa, #c084fc);
+      background: linear-gradient(90deg, #38bdf8, #a855f7, #f472b6);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
 
     #start-overlay p {
       color: #cbd5e1;
-      font-size: 0.95rem;
-      max-width: 420px;
-      margin-bottom: 24px;
-      line-height: 1.6;
+      font-size: 0.92rem;
+      max-width: 440px;
+      margin-bottom: 22px;
+      line-height: 1.65;
     }
 
     #btn-enter {
       padding: 14px 36px;
-      font-size: 1.1rem;
+      font-size: 1.08rem;
       font-weight: bold;
       border: none;
       border-radius: 50px;
-      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      background: linear-gradient(135deg, #2563eb, #9333ea);
       color: #fff;
       cursor: pointer;
-      box-shadow: 0 10px 25px rgba(59, 130, 246, 0.4);
-      transition: transform 0.2s;
+      box-shadow: 0 10px 30px rgba(79, 70, 229, 0.45);
     }
 
-    #btn-enter:active {
-      transform: scale(0.95);
-    }
-
-    /* حاوية العرض المزدوج للنظارة (عين يسرى وعين يمنى) */
+    /* عرض مزدوج للنظارة */
     #vr-container {
       display: flex;
       width: 100vw;
@@ -83,14 +77,13 @@
       height: 100vh;
       position: relative;
       overflow: hidden;
-      border-right: 1px solid rgba(255, 255, 255, 0.15);
+      border-right: 1px solid rgba(255, 255, 255, 0.14);
     }
 
     .eye-viewport:last-child {
       border-right: none;
     }
 
-    /* بث الكاميرا الخلفية */
     .camera-feed {
       position: absolute;
       inset: 0;
@@ -98,10 +91,10 @@
       height: 100%;
       object-fit: cover;
       z-index: 1;
-      filter: brightness(0.92) contrast(1.05);
+      filter: brightness(0.95) contrast(1.06);
     }
 
-    /* الفضاء الثلاثي الأبعاد الذي يتحرك مع حركة الرأس */
+    /* عالم الفضاء المتفاعل مع حركة الرأس */
     .spatial-world {
       position: absolute;
       inset: 0;
@@ -110,24 +103,44 @@
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      padding: 18px 12px;
-      transition: transform 0.08s linear;
+      padding: 14px 10px;
       will-change: transform;
     }
 
-    /* الشريط العلوي (الساعة، البطارية، حالة المساعد الصوتي) */
+    /* إزاحة IPD بين العين اليسرى واليمنى لتقليل الإجهاد البصري */
+    #eye-left .ipd-shift {
+      transform: translateX(var(--ipd-offset, 0px));
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    #eye-right .ipd-shift {
+      transform: translateX(calc(var(--ipd-offset, 0px) * -1));
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* الشريط العلوي */
     .top-pill {
-      background: rgba(15, 23, 42, 0.55);
+      background: rgba(15, 23, 42, 0.58);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border: 1px solid rgba(255, 255, 255, 0.22);
       border-radius: 30px;
-      padding: 5px 16px;
+      padding: 4px 14px;
       display: flex;
       align-items: center;
-      gap: 12px;
-      font-size: 0.78rem;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+      gap: 10px;
+      font-size: 0.74rem;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
     }
 
     .voice-dot {
@@ -140,46 +153,45 @@
 
     .voice-dot.listening {
       background: #ef4444;
-      box-shadow: 0 0 10px #ef4444;
-      animation: pulse 1s infinite;
+      animation: pulse 0.9s infinite;
     }
 
     @keyframes pulse {
       0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.4); }
+      50% { transform: scale(1.45); }
     }
 
-    /* منطقة التطبيقات والنافذة العائمة في المنتصف */
+    /* المرحلة الوسطى */
     .center-stage {
-      width: 88%;
+      width: 92%;
+      flex: 1;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 14px;
+      position: relative;
     }
 
-    /* شبكة الأيقونات العائمة على غرار Vision OS */
+    /* شبكة الأيقونات */
     .app-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 14px;
-      background: rgba(255, 255, 255, 0.12);
+      gap: 12px;
+      background: rgba(15, 23, 42, 0.45);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      padding: 16px 18px;
-      border-radius: 28px;
-      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      padding: 14px 16px;
+      border-radius: 26px;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.45);
     }
 
     .app-icon {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       cursor: pointer;
-      transition: transform 0.2s;
+      transition: transform 0.18s;
     }
 
     .app-icon.hovered {
@@ -187,36 +199,38 @@
     }
 
     .icon-circle {
-      width: 44px;
-      height: 44px;
+      width: 42px;
+      height: 42px;
       border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.3rem;
-      box-shadow: 0 6px 15px rgba(0, 0, 0, 0.35);
+      font-size: 1.25rem;
       border: 1px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
     }
 
     .app-label {
-      font-size: 0.65rem;
+      font-size: 0.64rem;
       color: #f8fafc;
-      text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
     }
 
-    /* النافذة العائمة المفتوحة */
+    /* النافذة العائمة القابلة للتحريك */
     .floating-window {
       display: none;
-      width: 92%;
-      height: 175px;
-      background: rgba(15, 23, 42, 0.72);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
+      width: 94%;
+      height: 185px;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
       border: 1px solid rgba(255, 255, 255, 0.28);
-      border-radius: 22px;
-      padding: 12px;
+      border-radius: 20px;
+      padding: 10px 12px;
       flex-direction: column;
-      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.6);
+      position: relative;
+      transition: transform 0.15s ease-out;
     }
 
     .floating-window.active {
@@ -228,20 +242,37 @@
       justify-content: space-between;
       align-items: center;
       border-bottom: 1px solid rgba(255, 255, 255, 0.15);
-      padding-bottom: 6px;
-      margin-bottom: 8px;
-      font-size: 0.8rem;
+      padding-bottom: 5px;
+      margin-bottom: 7px;
+      font-size: 0.78rem;
       font-weight: bold;
+      gap: 6px;
+    }
+
+    .win-controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .mini-btn {
+      background: rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+      border-radius: 8px;
+      padding: 2px 7px;
+      font-size: 0.68rem;
+      cursor: pointer;
     }
 
     .close-btn {
-      background: rgba(239, 68, 68, 0.85);
+      background: rgba(239, 68, 68, 0.9);
       border: none;
       color: #fff;
       border-radius: 50%;
       width: 22px;
       height: 22px;
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -250,118 +281,132 @@
 
     .window-body {
       flex: 1;
-      overflow: hidden;
-      font-size: 0.8rem;
+      overflow-y: auto;
+      font-size: 0.76rem;
       color: #e2e8f0;
       display: flex;
       flex-direction: column;
       justify-content: center;
       align-items: center;
       text-align: center;
+      gap: 6px;
     }
 
     .window-body textarea {
       width: 100%;
       height: 100%;
-      background: rgba(0, 0, 0, 0.35);
+      background: rgba(0, 0, 0, 0.4);
       border: 1px solid rgba(255, 255, 255, 0.2);
       border-radius: 10px;
       color: #fff;
       padding: 8px;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       resize: none;
     }
 
-    /* الشريط السفلي (Dock) */
+    .window-body input[type="text"] {
+      width: 85%;
+      padding: 5px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(0, 0, 0, 0.45);
+      color: #fff;
+      font-size: 0.74rem;
+      text-align: left;
+      direction: ltr;
+    }
+
+    /* الشريط السفلي */
     .bottom-dock {
-      background: rgba(15, 23, 42, 0.55);
+      background: rgba(15, 23, 42, 0.6);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: 25px;
-      padding: 6px 16px;
+      border-radius: 24px;
+      padding: 5px 14px;
       display: flex;
-      gap: 14px;
+      gap: 10px;
       align-items: center;
     }
 
     .dock-btn {
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       padding: 4px 10px;
       border-radius: 14px;
-      background: rgba(255, 255, 255, 0.12);
-      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       color: #fff;
       cursor: pointer;
     }
 
-    /* مؤشر النظرة (Gaze Reticle) في منتصف كل عين */
+    /* مؤشر النظرة مع حلقة تقدم الشحن */
     .gaze-reticle {
       position: absolute;
       top: 50%;
       left: 50%;
-      width: 14px;
-      height: 14px;
+      width: 16px;
+      height: 16px;
       transform: translate(-50%, -50%);
       border-radius: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.85);
-      box-shadow: 0 0 8px rgba(96, 165, 250, 0.9);
+      border: 2px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
       z-index: 10;
       pointer-events: none;
-      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
-    .gaze-reticle.charging {
-      width: 22px;
-      height: 22px;
-      border-color: #38bdf8;
-      background: rgba(56, 189, 248, 0.35);
+    .gaze-progress {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: conic-gradient(#38bdf8 var(--progress, 0deg), transparent 0deg);
+      opacity: 0.75;
     }
 
-    /* رسالة المساعد الصوتي */
     .voice-toast {
       position: absolute;
-      bottom: 54px;
-      background: rgba(0, 0, 0, 0.7);
+      bottom: 48px;
+      background: rgba(0, 0, 0, 0.78);
+      border: 1px solid rgba(147, 197, 253, 0.35);
       padding: 4px 12px;
       border-radius: 12px;
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       color: #93c5fd;
       z-index: 9;
       opacity: 0;
-      transition: opacity 0.3s;
+      transition: opacity 0.25s;
+      max-width: 85%;
+      text-align: center;
     }
   </style>
 </head>
 <body>
 
-  <!-- شاشة الترحيب وطلب الصلاحيات -->
+  <!-- شاشة الترحيب -->
   <div id="start-overlay">
-    <h1>Orion Vision OS (النسخة الشخصية)</h1>
+    <h1>Orion Vision OS v2</h1>
     <p>
-      واجهة واقع مختلط مجانية بالكامل تعمل بالكاميرا الخلفية ومستشعرات حركة الرأس ومؤشر النظرة والمساعد الصوتي المحلي.
-      <br><br>
-      تأكد من كشف الكاميرا الخلفية في نظارة الـ VR ثم اضغط ابدأ.
+      النسخة الشخصية المطوّرة: واقع مختلط بالكاميرا الخلفية، تحريك النوافذ، ضبط المسافة بين العينين، مؤشر نظرة بشحن بصري، ومساعد صوتي مجاني.
     </p>
     <button id="btn-enter">تشغيل النظام وملء الشاشة</button>
   </div>
 
-  <!-- حاوية العرض المزدوج للنظارة -->
+  <!-- العرض المزدوج للنظارة -->
   <div id="vr-container">
-    <!-- العين اليسرى -->
     <div class="eye-viewport" id="eye-left">
       <video class="camera-feed" autoplay playsinline muted></video>
-      <div class="gaze-reticle"></div>
+      <div class="gaze-reticle"><div class="gaze-progress"></div></div>
       <div class="voice-toast"></div>
-      <div class="spatial-world"></div>
+      <div class="spatial-world"><div class="ipd-shift"></div></div>
     </div>
 
-    <!-- العين اليمنى -->
     <div class="eye-viewport" id="eye-right">
       <video class="camera-feed" autoplay playsinline muted></video>
-      <div class="gaze-reticle"></div>
+      <div class="gaze-reticle"><div class="gaze-progress"></div></div>
       <div class="voice-toast"></div>
-      <div class="spatial-world"></div>
+      <div class="spatial-world"><div class="ipd-shift"></div></div>
     </div>
   </div>
 
@@ -371,29 +416,44 @@
       { id: 'browser', name: 'المتصفح', icon: '🌐', color: 'linear-gradient(135deg, #3b82f6, #1d4ed8)' },
       { id: 'notes', name: 'المفكرة', icon: '📝', color: 'linear-gradient(135deg, #f59e0b, #b45309)' },
       { id: 'calc', name: 'الحاسبة', icon: '🧮', color: 'linear-gradient(135deg, #10b981, #047857)' },
-      { id: 'files', name: 'الملفات', icon: '📁', color: 'linear-gradient(135deg, #06b6d4, #0e7490)' },
+      { id: 'settings', name: 'الإعدادات', icon: '⚙', color: 'linear-gradient(135deg, #6366f1, #4338ca)' },
       { id: 'clock', name: 'الساعة', icon: '⏱', color: 'linear-gradient(135deg, #8b5cf6, #5b21b6)' },
       { id: 'voice', name: 'المساعد', icon: '🎙', color: 'linear-gradient(135deg, #ec4899, #be185d)' },
       { id: 'recenter', name: 'توسيط', icon: '🎯', color: 'linear-gradient(135deg, #64748b, #334155)' }
     ];
 
+    // إعدادات قابلة للتعديل ومخزنة محلياً
+    const config = {
+      ipd: Number(localStorage.getItem('orion_ipd') || 0),
+      sensitivity: Number(localStorage.getItem('orion_sens') || 2.2),
+      dwellMs: Number(localStorage.getItem('orion_dwell') || 1400)
+    };
+
     let baseBeta = null;
     let baseGamma = null;
-    let activeApp = null;
-    let noteText = 'اكتب ملاحظاتك السريعة هنا...';
+    let winOffsetX = 0;
+    let winOffsetY = 0;
+    let noteText = localStorage.getItem('orion_notes') || 'ملاحظاتي الشخصية في وضع الواقع المختلط...';
+    let ytVideoId = localStorage.getItem('orion_yt_id') || 'dQw4w9WgXcQ';
+    let browserUrl = localStorage.getItem('orion_url') || 'https://ar.m.wikipedia.org';
     let calcExpr = '';
     let recognition = null;
 
-    // بناء الواجهة داخل كل عين بشكل متطابق
+    function applyConfig() {
+      document.documentElement.style.setProperty('--ipd-offset', `${config.ipd}px`);
+      localStorage.setItem('orion_ipd', config.ipd);
+      localStorage.setItem('orion_sens', config.sensitivity);
+      localStorage.setItem('orion_dwell', config.dwellMs);
+    }
+
     function buildSpatialUI() {
-      const worlds = document.querySelectorAll('.spatial-world');
-      worlds.forEach((world) => {
-        world.innerHTML = `
+      document.querySelectorAll('.ipd-shift').forEach((container) => {
+        container.innerHTML = `
           <div class="top-pill">
             <span class="voice-dot"></span>
             <span class="sys-time">--:--</span>
             <span>|</span>
-            <span>AR Passthrough</span>
+            <span>Vision OS v2</span>
           </div>
 
           <div class="center-stage">
@@ -409,21 +469,28 @@
             <div class="floating-window">
               <div class="window-header">
                 <span class="window-title">النافذة</span>
-                <button class="close-btn interactive-target" data-action="close">✕</button>
+                <div class="win-controls">
+                  <button class="mini-btn interactive-target" data-action="move" data-dir="left">◀</button>
+                  <button class="mini-btn interactive-target" data-action="move" data-dir="up">▲</button>
+                  <button class="mini-btn interactive-target" data-action="move" data-dir="down">▼</button>
+                  <button class="mini-btn interactive-target" data-action="move" data-dir="right">▶</button>
+                  <button class="close-btn interactive-target" data-action="close">✕</button>
+                </div>
               </div>
               <div class="window-body"></div>
             </div>
           </div>
 
           <div class="bottom-dock">
-            <button class="dock-btn interactive-target" data-action="recenter">🎯 توسيط الشاشة</button>
-            <button class="dock-btn interactive-target" data-action="voice">🎙 أمر صوتي</button>
+            <button class="dock-btn interactive-target" data-action="recenter">🎯 توسيط</button>
+            <button class="dock-btn interactive-target" data-action="open" data-app="settings">⚙ ضبط العدسات</button>
+            <button class="dock-btn interactive-target" data-action="voice">🎙 صوت</button>
           </div>
         `;
       });
+      applyConfig();
     }
 
-    // تحديث الساعة
     function updateClock() {
       const now = new Date();
       const timeStr = now.toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' });
@@ -431,7 +498,6 @@
     }
     setInterval(updateClock, 1000);
 
-    // تشغيل الكاميرا الخلفية
     async function startCamera() {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -442,11 +508,10 @@
           video.srcObject = stream;
         });
       } catch (err) {
-        showToast('تعذر فتح الكاميرا الخلفية، تأكد من منح الإذن');
+        showToast('تعذر فتح الكاميرا الخلفية');
       }
     }
 
-    // تتبع حركة الرأس عبر مستشعرات الهاتف
     function startHeadTracking() {
       window.addEventListener('deviceorientation', (e) => {
         if (e.beta === null || e.gamma === null) return;
@@ -454,9 +519,8 @@
           baseBeta = e.beta;
           baseGamma = e.gamma;
         }
-        // حساب الإزاحة عند دوران الرأس (الوضع الأفقي للهاتف)
-        const deltaX = Math.max(-90, Math.min(90, (e.beta - baseBeta) * 2.2));
-        const deltaY = Math.max(-70, Math.min(70, (e.gamma - baseGamma) * 2.2));
+        const deltaX = Math.max(-100, Math.min(100, (e.beta - baseBeta) * config.sensitivity));
+        const deltaY = Math.max(-75, Math.min(75, (e.gamma - baseGamma) * config.sensitivity));
 
         document.querySelectorAll('.spatial-world').forEach(world => {
           world.style.transform = `translate3d(${-deltaX}px, ${deltaY}px, 0)`;
@@ -467,19 +531,38 @@
     function recenterView() {
       baseBeta = null;
       baseGamma = null;
-      showToast('تم توسيط الواجهة أمام نظرك');
+      winOffsetX = 0;
+      winOffsetY = 0;
+      applyWindowTransform();
+      showToast('تم توسيط الشاشة والنافذة');
     }
 
-    // إظهار رسالة عائمة في كلتا العينين
+    function moveWindow(dir) {
+      const step = 28;
+      if (dir === 'left') winOffsetX -= step;
+      if (dir === 'right') winOffsetX += step;
+      if (dir === 'up') winOffsetY -= step;
+      if (dir === 'down') winOffsetY += step;
+      winOffsetX = Math.max(-120, Math.min(120, winOffsetX));
+      winOffsetY = Math.max(-70, Math.min(70, winOffsetY));
+      applyWindowTransform();
+    }
+
+    function applyWindowTransform() {
+      document.querySelectorAll('.floating-window').forEach(win => {
+        win.style.transform = `translate3d(${winOffsetX}px, ${winOffsetY}px, 0)`;
+      });
+    }
+
     function showToast(msg) {
       document.querySelectorAll('.voice-toast').forEach(t => {
         t.textContent = msg;
         t.style.opacity = '1';
-        setTimeout(() => { t.style.opacity = '0'; }, 3000);
+        clearTimeout(t._toastTimer);
+        t._toastTimer = setTimeout(() => { t.style.opacity = '0'; }, 3200);
       });
     }
 
-    // المساعد الصوتي المجاني المدمج في المتصفح
     function initSpeech() {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRecognition) return;
@@ -489,7 +572,7 @@
 
       recognition.onstart = () => {
         document.querySelectorAll('.voice-dot').forEach(d => d.classList.add('listening'));
-        showToast('استمع إليك الآن... قل: افتح يوتيوب، المفكرة، توسيط، أغلق');
+        showToast('أستمع إليك... قل: افتح يوتيوب، المفكرة، الإعدادات، توسيط، أغلق');
       };
 
       recognition.onend = () => {
@@ -516,27 +599,27 @@
       else if (cmd.includes('متصفح')) { openApp('browser'); speak('تم فتح المتصفح'); }
       else if (cmd.includes('مفكرة') || cmd.includes('ملاحظات')) { openApp('notes'); speak('تم فتح المفكرة'); }
       else if (cmd.includes('حاسبة')) { openApp('calc'); speak('تم فتح الحاسبة'); }
-      else if (cmd.includes('ساعة') || cmd.includes('وقت')) {
-        const time = new Date().toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' });
-        openApp('clock');
-        speak('الساعة الآن ' + time);
-      }
-      else if (cmd.includes('توسيط')) { recenterView(); speak('تم توسيط الشاشة'); }
-      else if (cmd.includes('أغلق') || cmd.includes('اغلاق') || cmd.includes('إغلاق')) { closeWindow(); speak('تم إغلاق النافذة'); }
-      else { speak('لم أتعرف على الأمر، جرب قول افتح المفكرة أو توسيط'); }
+      else if (cmd.includes('إعدادات') || cmd.includes('اعدادات') || cmd.includes('عدسات')) { openApp('settings'); speak('تم فتح الإعدادات'); }
+      else if (cmd.includes('ساعة') || cmd.includes('وقت')) { openApp('clock'); speak('تم عرض الساعة'); }
+      else if (cmd.includes('توسيط')) { recenterView(); speak('تم التوسيط'); }
+      else if (cmd.includes('أغلق') || cmd.includes('اغلاق') || cmd.includes('إغلاق')) { closeWindow(); speak('تم الإغلاق'); }
+      else { speak('جرّب قول افتح يوتيوب أو المفكرة أو توسيط'); }
     }
 
-    // فتح النوافذ التفاعلية
+    function extractYoutubeId(input) {
+      const match = input.match(/(?:v=|youtu\.be\/|embed\/)([a-zA-Z0-9_-]{11})/);
+      return match ? match[1] : input.trim();
+    }
+
     function openApp(appId) {
       if (appId === 'recenter') { recenterView(); return; }
       if (appId === 'voice') {
         if (recognition) recognition.start();
-        else showToast('المتصفح لا يدعم التعرف الصوتي');
+        else showToast('المتصفح لا يدعم الأوامر الصوتية');
         return;
       }
 
-      activeApp = appId;
-      const appObj = APPS.find(a => a.id === appId);
+      const appObj = APPS.find(a => a.id === appId) || { name: 'تطبيق', icon: '📱' };
       document.querySelectorAll('.app-grid').forEach(g => g.style.display = 'none');
       document.querySelectorAll('.floating-window').forEach(win => {
         win.classList.add('active');
@@ -544,30 +627,86 @@
         const body = win.querySelector('.window-body');
 
         if (appId === 'youtube') {
-          body.innerHTML = `<iframe width="100%" height="100%" style="border:none;border-radius:10px;" src="https://www.youtube.com/embed/jfKfPfyJRdk?autoplay=1&mute=1" allow="autoplay"></iframe>`;
+          body.innerHTML = `
+            <div style="display:flex;gap:5px;width:100%;justify-content:center;">
+              <input type="text" id="yt-input" value="https://youtu.be/${ytVideoId}" placeholder="ضع رابط أو ID فيديو يوتيوب" />
+              <button class="mini-btn" onclick="updateYoutube()">تشغيل</button>
+            </div>
+            <iframe width="100%" height="95" style="border:none;border-radius:10px;"
+              src="https://www.youtube.com/embed/${ytVideoId}?autoplay=1&mute=1"
+              allow="autoplay; encrypted-media"></iframe>
+          `;
         } else if (appId === 'browser') {
-          body.innerHTML = `<iframe width="100%" height="100%" style="border:none;border-radius:10px;background:#fff;" src="https://ar.m.wikipedia.org"></iframe>`;
+          body.innerHTML = `
+            <div style="display:flex;gap:5px;width:100%;justify-content:center;">
+              <input type="text" id="url-input" value="${browserUrl}" placeholder="https://..." />
+              <button class="mini-btn" onclick="updateBrowser()">انتقال</button>
+            </div>
+            <iframe width="100%" height="95" style="border:none;border-radius:10px;background:#fff;" src="${browserUrl}"></iframe>
+          `;
         } else if (appId === 'notes') {
           body.innerHTML = `<textarea oninput="syncNotes(this.value)">${noteText}</textarea>`;
         } else if (appId === 'calc') {
           body.innerHTML = `
-            <div style="font-size:1.1rem;margin-bottom:6px;background:rgba(0,0,0,0.4);width:100%;padding:4px;border-radius:8px;" class="calc-display">${calcExpr || '0'}</div>
+            <div style="font-size:1rem;font-weight:bold;background:rgba(0,0,0,0.45);width:100%;padding:3px;border-radius:8px;" class="calc-display">${calcExpr || '0'}</div>
             <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;width:100%;">
               ${['7','8','9','+','4','5','6','-','1','2','3','*','C','0','=','/'].map(k =>
                 `<button class="dock-btn interactive-target" data-action="calc" data-key="${k}">${k}</button>`
               ).join('')}
             </div>
           `;
+        } else if (appId === 'settings') {
+          body.innerHTML = `
+            <div style="width:100%;display:flex;flex-direction:column;gap:6px;font-size:0.72rem;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span>المسافة بين العينين (IPD): <b>${config.ipd}px</b></span>
+                <div>
+                  <button class="mini-btn interactive-target" data-action="cfg" data-k="ipd" data-v="-4">-</button>
+                  <button class="mini-btn interactive-target" data-action="cfg" data-k="ipd" data-v="4">+</button>
+                </div>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span>حساسية حركة الرأس: <b>${config.sensitivity.toFixed(1)}</b></span>
+                <div>
+                  <button class="mini-btn interactive-target" data-action="cfg" data-k="sens" data-v="-0.3">-</button>
+                  <button class="mini-btn interactive-target" data-action="cfg" data-k="sens" data-v="0.3">+</button>
+                </div>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span>زمن النقر بالنظرة: <b>${(config.dwellMs/1000).toFixed(1)}s</b></span>
+                <div>
+                  <button class="mini-btn interactive-target" data-action="cfg" data-k="dwell" data-v="-200">-</button>
+                  <button class="mini-btn interactive-target" data-action="cfg" data-k="dwell" data-v="200">+</button>
+                </div>
+              </div>
+            </div>
+          `;
         } else if (appId === 'clock') {
-          body.innerHTML = `<div style="font-size:1.8rem;font-weight:bold;" class="sys-time">--:--</div><div style="margin-top:4px;color:#94a3b8;">الوضع المكاني نشط</div>`;
-        } else {
-          body.innerHTML = `<p>مساحة عمل ${appObj.name} جاهزة للتخصيص حسب احتياجك.</p>`;
+          body.innerHTML = `<div style="font-size:1.7rem;font-weight:bold;" class="sys-time">--:--</div><div style="color:#94a3b8;">الوضع المكاني نشط</div>`;
+          updateClock();
         }
       });
     }
 
+    function updateYoutube() {
+      const inp = document.querySelector('.floating-window.active #yt-input');
+      if (!inp) return;
+      ytVideoId = extractYoutubeId(inp.value) || 'dQw4w9WgXcQ';
+      localStorage.setItem('orion_yt_id', ytVideoId);
+      openApp('youtube');
+    }
+
+    function updateBrowser() {
+      const inp = document.querySelector('.floating-window.active #url-input');
+      if (!inp) return;
+      let val = inp.value.trim();
+      if (!val.startsWith('http')) val = 'https://' + val;
+      browserUrl = val;
+      localStorage.setItem('orion_url', browserUrl);
+      openApp('browser');
+    }
+
     function closeWindow() {
-      activeApp = null;
       document.querySelectorAll('.floating-window').forEach(win => {
         win.classList.remove('active');
         win.querySelector('.window-body').innerHTML = '';
@@ -577,6 +716,7 @@
 
     function syncNotes(val) {
       noteText = val;
+      localStorage.setItem('orion_notes', val);
       document.querySelectorAll('.window-body textarea').forEach(ta => {
         if (ta.value !== val) ta.value = val;
       });
@@ -593,18 +733,29 @@
       document.querySelectorAll('.calc-display').forEach(d => d.textContent = calcExpr || '0');
     }
 
+    function adjustSetting(k, delta) {
+      delta = Number(delta);
+      if (k === 'ipd') config.ipd = Math.max(-40, Math.min(40, config.ipd + delta));
+      if (k === 'sens') config.sensitivity = Number(Math.max(0.8, Math.min(4.5, config.sensitivity + delta)).toFixed(1));
+      if (k === 'dwell') config.dwellMs = Math.max(600, Math.min(3000, config.dwellMs + delta));
+      applyConfig();
+      openApp('settings');
+    }
+
     function executeAction(el) {
       const action = el.getAttribute('data-action');
       if (action === 'open') openApp(el.getAttribute('data-app'));
       else if (action === 'close') closeWindow();
       else if (action === 'recenter') recenterView();
       else if (action === 'voice') openApp('voice');
+      else if (action === 'move') moveWindow(el.getAttribute('data-dir'));
       else if (action === 'calc') handleCalc(el.getAttribute('data-key'));
+      else if (action === 'cfg') adjustSetting(el.getAttribute('data-k'), el.getAttribute('data-v'));
     }
 
-    // نظام النقر بالنظرة (Gaze Dwell Click - 1.4 ثانية)
+    // حلقة النقر بالنظرة مع مؤشر شحن دائري سلس
     let currentGazeTarget = null;
-    let gazeTimer = null;
+    let gazeStartTime = null;
 
     function startGazeLoop() {
       const leftEye = document.getElementById('eye-left');
@@ -617,31 +768,36 @@
         const target = el ? el.closest('.interactive-target') : null;
 
         document.querySelectorAll('.app-icon').forEach(i => i.classList.remove('hovered'));
-        const reticles = document.querySelectorAll('.gaze-reticle');
+        const progresses = document.querySelectorAll('.gaze-progress');
 
         if (target) {
           if (target.classList.contains('app-icon')) target.classList.add('hovered');
-          reticles.forEach(r => r.classList.add('charging'));
 
           if (currentGazeTarget !== target) {
             currentGazeTarget = target;
-            clearTimeout(gazeTimer);
-            gazeTimer = setTimeout(() => {
-              executeAction(target);
-              currentGazeTarget = null;
-            }, 1400);
+            gazeStartTime = performance.now();
+          }
+
+          const elapsed = performance.now() - gazeStartTime;
+          const ratio = Math.min(1, elapsed / config.dwellMs);
+          const deg = `${Math.floor(ratio * 360)}deg`;
+          progresses.forEach(p => p.style.setProperty('--progress', deg));
+
+          if (ratio >= 1) {
+            executeAction(target);
+            currentGazeTarget = null;
+            gazeStartTime = null;
+            progresses.forEach(p => p.style.setProperty('--progress', '0deg'));
           }
         } else {
           currentGazeTarget = null;
-          clearTimeout(gazeTimer);
-          reticles.forEach(r => r.classList.remove('charging'));
+          gazeStartTime = null;
+          progresses.forEach(p => p.style.setProperty('--progress', '0deg'));
         }
-      }, 150);
+      }, 60);
     }
 
-    // زر التشغيل الرئيسي
     document.getElementById('btn-enter').addEventListener('click', async () => {
-      // طلب ملء الشاشة وتدوير العرض أفقياً
       try {
         if (document.documentElement.requestFullscreen) {
           await document.documentElement.requestFullscreen();
@@ -651,7 +807,6 @@
         }
       } catch (e) {}
 
-      // طلب إذن المستشعرات (مهم لبعض المتصفحات)
       if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
         try { await DeviceOrientationEvent.requestPermission(); } catch (e) {}
       }
