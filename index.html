@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Orion Vision OS - Personal Spatial UI</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #fff;
+    }
+
+    /* شاشة البدء لطلب أذونات الكاميرا والمستشعرات وملء الشاشة */
+    #start-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: radial-gradient(circle at center, #141e30, #070b14);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+    }
+
+    #start-overlay h1 {
+      font-size: 1.8rem;
+      margin-bottom: 10px;
+      letter-spacing: 1px;
+      background: linear-gradient(90deg, #60a5fa, #c084fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    #start-overlay p {
+      color: #cbd5e1;
+      font-size: 0.95rem;
+      max-width: 420px;
+      margin-bottom: 24px;
+      line-height: 1.6;
+    }
+
+    #btn-enter {
+      padding: 14px 36px;
+      font-size: 1.1rem;
+      font-weight: bold;
+      border: none;
+      border-radius: 50px;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 10px 25px rgba(59, 130, 246, 0.4);
+      transition: transform 0.2s;
+    }
+
+    #btn-enter:active {
+      transform: scale(0.95);
+    }
+
+    /* حاوية العرض المزدوج للنظارة (عين يسرى وعين يمنى) */
+    #vr-container {
+      display: flex;
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+    }
+
+    .eye-viewport {
+      width: 50vw;
+      height: 100vh;
+      position: relative;
+      overflow: hidden;
+      border-right: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .eye-viewport:last-child {
+      border-right: none;
+    }
+
+    /* بث الكاميرا الخلفية */
+    .camera-feed {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 1;
+      filter: brightness(0.92) contrast(1.05);
+    }
+
+    /* الفضاء الثلاثي الأبعاد الذي يتحرك مع حركة الرأس */
+    .spatial-world {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 12px;
+      transition: transform 0.08s linear;
+      will-change: transform;
+    }
+
+    /* الشريط العلوي (الساعة، البطارية، حالة المساعد الصوتي) */
+    .top-pill {
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 30px;
+      padding: 5px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.78rem;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+    }
+
+    .voice-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+    }
+
+    .voice-dot.listening {
+      background: #ef4444;
+      box-shadow: 0 0 10px #ef4444;
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.4); }
+    }
+
+    /* منطقة التطبيقات والنافذة العائمة في المنتصف */
+    .center-stage {
+      width: 88%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    /* شبكة الأيقونات العائمة على غرار Vision OS */
+    .app-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 16px 18px;
+      border-radius: 28px;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+    }
+
+    .app-icon {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+
+    .app-icon.hovered {
+      transform: scale(1.18);
+    }
+
+    .icon-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.3rem;
+      box-shadow: 0 6px 15px rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .app-label {
+      font-size: 0.65rem;
+      color: #f8fafc;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+    }
+
+    /* النافذة العائمة المفتوحة */
+    .floating-window {
+      display: none;
+      width: 92%;
+      height: 175px;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 22px;
+      padding: 12px;
+      flex-direction: column;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55);
+    }
+
+    .floating-window.active {
+      display: flex;
+    }
+
+    .window-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+      font-size: 0.8rem;
+      font-weight: bold;
+    }
+
+    .close-btn {
+      background: rgba(239, 68, 68, 0.85);
+      border: none;
+      color: #fff;
+      border-radius: 50%;
+      width: 22px;
+      height: 22px;
+      font-size: 0.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .window-body {
+      flex: 1;
+      overflow: hidden;
+      font-size: 0.8rem;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+    }
+
+    .window-body textarea {
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+      color: #fff;
+      padding: 8px;
+      font-size: 0.8rem;
+      resize: none;
+    }
+
+    /* الشريط السفلي (Dock) */
+    .bottom-dock {
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 25px;
+      padding: 6px 16px;
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .dock-btn {
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      cursor: pointer;
+    }
+
+    /* مؤشر النظرة (Gaze Reticle) في منتصف كل عين */
+    .gaze-reticle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 14px;
+      height: 14px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 8px rgba(96, 165, 250, 0.9);
+      z-index: 10;
+      pointer-events: none;
+      transition: all 0.2s;
+    }
+
+    .gaze-reticle.charging {
+      width: 22px;
+      height: 22px;
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.35);
+    }
+
+    /* رسالة المساعد الصوتي */
+    .voice-toast {
+      position: absolute;
+      bottom: 54px;
+      background: rgba(0, 0, 0, 0.7);
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 0.72rem;
+      color: #93c5fd;
+      z-index: 9;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- شاشة الترحيب وطلب الصلاحيات -->
+  <div id="start-overlay">
+    <h1>Orion Vision OS (النسخة الشخصية)</h1>
+    <p>
+      واجهة واقع مختلط مجانية بالكامل تعمل بالكاميرا الخلفية ومستشعرات حركة الرأس ومؤشر النظرة والمساعد الصوتي المحلي.
+      <br><br>
+      تأكد من كشف الكاميرا الخلفية في نظارة الـ VR ثم اضغط ابدأ.
+    </p>
+    <button id="btn-enter">تشغيل النظام وملء الشاشة</button>
+  </div>
+
+  <!-- حاوية العرض المزدوج للنظارة -->
+  <div id="vr-container">
+    <!-- العين اليسرى -->
+    <div class="eye-viewport" id="eye-left">
+      <video class="camera-feed" autoplay playsinline muted></video>
+      <div class="gaze-reticle"></div>
+      <div class="voice-toast"></div>
+      <div class="spatial-world"></div>
+    </div>
+
+    <!-- العين اليمنى -->
+    <div class="eye-viewport" id="eye-right">
+      <video class="camera-feed" autoplay playsinline muted></video>
+      <div class="gaze-reticle"></div>
+      <div class="voice-toast"></div>
+      <div class="spatial-world"></div>
+    </div>
+  </div>
+
+  <script>
+    const APPS = [
+      { id: 'youtube', name: 'يوتيوب', icon: '▶', color: 'linear-gradient(135deg, #ef4444, #b91c1c)' },
+      { id: 'browser', name: 'المتصفح', icon: '🌐', color: 'linear-gradient(135deg, #3b82f6, #1d4ed8)' },
+      { id: 'notes', name: 'المفكرة', icon: '📝', color: 'linear-gradient(135deg, #f59e0b, #b45309)' },
+      { id: 'calc', name: 'الحاسبة', icon: '🧮', color: 'linear-gradient(135deg, #10b981, #047857)' },
+      { id: 'files', name: 'الملفات', icon: '📁', color: 'linear-gradient(135deg, #06b6d4, #0e7490)' },
+      { id: 'clock', name: 'الساعة', icon: '⏱', color: 'linear-gradient(135deg, #8b5cf6, #5b21b6)' },
+      { id: 'voice', name: 'المساعد', icon: '🎙', color: 'linear-gradient(135deg, #ec4899, #be185d)' },
+      { id: 'recenter', name: 'توسيط', icon: '🎯', color: 'linear-gradient(135deg, #64748b, #334155)' }
+    ];
+
+    let baseBeta = null;
+    let baseGamma = null;
+    let activeApp = null;
+    let noteText = 'اكتب ملاحظاتك السريعة هنا...';
+    let calcExpr = '';
+    let recognition = null;
+
+    // بناء الواجهة داخل كل عين بشكل متطابق
+    function buildSpatialUI() {
+      const worlds = document.querySelectorAll('.spatial-world');
+      worlds.forEach((world) => {
+        world.innerHTML = `
+          <div class="top-pill">
+            <span class="voice-dot"></span>
+            <span class="sys-time">--:--</span>
+            <span>|</span>
+            <span>AR Passthrough</span>
+          </div>
+
+          <div class="center-stage">
+            <div class="app-grid">
+              ${APPS.map(app => `
+                <div class="app-icon interactive-target" data-action="open" data-app="${app.id}">
+                  <div class="icon-circle" style="background: ${app.color}">${app.icon}</div>
+                  <span class="app-label">${app.name}</span>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="floating-window">
+              <div class="window-header">
+                <span class="window-title">النافذة</span>
+                <button class="close-btn interactive-target" data-action="close">✕</button>
+              </div>
+              <div class="window-body"></div>
+            </div>
+          </div>
+
+          <div class="bottom-dock">
+            <button class="dock-btn interactive-target" data-action="recenter">🎯 توسيط الشاشة</button>
+            <button class="dock-btn interactive-target" data-action="voice">🎙 أمر صوتي</button>
+          </div>
+        `;
+      });
+    }
+
+    // تحديث الساعة
+    function updateClock() {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' });
+      document.querySelectorAll('.sys-time').forEach(el => el.textContent = timeStr);
+    }
+    setInterval(updateClock, 1000);
+
+    // تشغيل الكاميرا الخلفية
+    async function startCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        document.querySelectorAll('.camera-feed').forEach(video => {
+          video.srcObject = stream;
+        });
+      } catch (err) {
+        showToast('تعذر فتح الكاميرا الخلفية، تأكد من منح الإذن');
+      }
+    }
+
+    // تتبع حركة الرأس عبر مستشعرات الهاتف
+    function startHeadTracking() {
+      window.addEventListener('deviceorientation', (e) => {
+        if (e.beta === null || e.gamma === null) return;
+        if (baseBeta === null) {
+          baseBeta = e.beta;
+          baseGamma = e.gamma;
+        }
+        // حساب الإزاحة عند دوران الرأس (الوضع الأفقي للهاتف)
+        const deltaX = Math.max(-90, Math.min(90, (e.beta - baseBeta) * 2.2));
+        const deltaY = Math.max(-70, Math.min(70, (e.gamma - baseGamma) * 2.2));
+
+        document.querySelectorAll('.spatial-world').forEach(world => {
+          world.style.transform = `translate3d(${-deltaX}px, ${deltaY}px, 0)`;
+        });
+      });
+    }
+
+    function recenterView() {
+      baseBeta = null;
+      baseGamma = null;
+      showToast('تم توسيط الواجهة أمام نظرك');
+    }
+
+    // إظهار رسالة عائمة في كلتا العينين
+    function showToast(msg) {
+      document.querySelectorAll('.voice-toast').forEach(t => {
+        t.textContent = msg;
+        t.style.opacity = '1';
+        setTimeout(() => { t.style.opacity = '0'; }, 3000);
+      });
+    }
+
+    // المساعد الصوتي المجاني المدمج في المتصفح
+    function initSpeech() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) return;
+      recognition = new SpeechRecognition();
+      recognition.lang = 'ar-SA';
+      recognition.continuous = false;
+
+      recognition.onstart = () => {
+        document.querySelectorAll('.voice-dot').forEach(d => d.classList.add('listening'));
+        showToast('استمع إليك الآن... قل: افتح يوتيوب، المفكرة، توسيط، أغلق');
+      };
+
+      recognition.onend = () => {
+        document.querySelectorAll('.voice-dot').forEach(d => d.classList.remove('listening'));
+      };
+
+      recognition.onresult = (event) => {
+        const command = event.results[0][0].transcript.trim();
+        showToast('سمعت: ' + command);
+        handleVoiceCommand(command);
+      };
+    }
+
+    function speak(text) {
+      if ('speechSynthesis' in window) {
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'ar-SA';
+        window.speechSynthesis.speak(utter);
+      }
+    }
+
+    function handleVoiceCommand(cmd) {
+      if (cmd.includes('يوتيوب')) { openApp('youtube'); speak('تم فتح يوتيوب'); }
+      else if (cmd.includes('متصفح')) { openApp('browser'); speak('تم فتح المتصفح'); }
+      else if (cmd.includes('مفكرة') || cmd.includes('ملاحظات')) { openApp('notes'); speak('تم فتح المفكرة'); }
+      else if (cmd.includes('حاسبة')) { openApp('calc'); speak('تم فتح الحاسبة'); }
+      else if (cmd.includes('ساعة') || cmd.includes('وقت')) {
+        const time = new Date().toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' });
+        openApp('clock');
+        speak('الساعة الآن ' + time);
+      }
+      else if (cmd.includes('توسيط')) { recenterView(); speak('تم توسيط الشاشة'); }
+      else if (cmd.includes('أغلق') || cmd.includes('اغلاق') || cmd.includes('إغلاق')) { closeWindow(); speak('تم إغلاق النافذة'); }
+      else { speak('لم أتعرف على الأمر، جرب قول افتح المفكرة أو توسيط'); }
+    }
+
+    // فتح النوافذ التفاعلية
+    function openApp(appId) {
+      if (appId === 'recenter') { recenterView(); return; }
+      if (appId === 'voice') {
+        if (recognition) recognition.start();
+        else showToast('المتصفح لا يدعم التعرف الصوتي');
+        return;
+      }
+
+      activeApp = appId;
+      const appObj = APPS.find(a => a.id === appId);
+      document.querySelectorAll('.app-grid').forEach(g => g.style.display = 'none');
+      document.querySelectorAll('.floating-window').forEach(win => {
+        win.classList.add('active');
+        win.querySelector('.window-title').textContent = `${appObj.icon} ${appObj.name}`;
+        const body = win.querySelector('.window-body');
+
+        if (appId === 'youtube') {
+          body.innerHTML = `<iframe width="100%" height="100%" style="border:none;border-radius:10px;" src="https://www.youtube.com/embed/jfKfPfyJRdk?autoplay=1&mute=1" allow="autoplay"></iframe>`;
+        } else if (appId === 'browser') {
+          body.innerHTML = `<iframe width="100%" height="100%" style="border:none;border-radius:10px;background:#fff;" src="https://ar.m.wikipedia.org"></iframe>`;
+        } else if (appId === 'notes') {
+          body.innerHTML = `<textarea oninput="syncNotes(this.value)">${noteText}</textarea>`;
+        } else if (appId === 'calc') {
+          body.innerHTML = `
+            <div style="font-size:1.1rem;margin-bottom:6px;background:rgba(0,0,0,0.4);width:100%;padding:4px;border-radius:8px;" class="calc-display">${calcExpr || '0'}</div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;width:100%;">
+              ${['7','8','9','+','4','5','6','-','1','2','3','*','C','0','=','/'].map(k =>
+                `<button class="dock-btn interactive-target" data-action="calc" data-key="${k}">${k}</button>`
+              ).join('')}
+            </div>
+          `;
+        } else if (appId === 'clock') {
+          body.innerHTML = `<div style="font-size:1.8rem;font-weight:bold;" class="sys-time">--:--</div><div style="margin-top:4px;color:#94a3b8;">الوضع المكاني نشط</div>`;
+        } else {
+          body.innerHTML = `<p>مساحة عمل ${appObj.name} جاهزة للتخصيص حسب احتياجك.</p>`;
+        }
+      });
+    }
+
+    function closeWindow() {
+      activeApp = null;
+      document.querySelectorAll('.floating-window').forEach(win => {
+        win.classList.remove('active');
+        win.querySelector('.window-body').innerHTML = '';
+      });
+      document.querySelectorAll('.app-grid').forEach(g => g.style.display = 'grid');
+    }
+
+    function syncNotes(val) {
+      noteText = val;
+      document.querySelectorAll('.window-body textarea').forEach(ta => {
+        if (ta.value !== val) ta.value = val;
+      });
+    }
+
+    function handleCalc(key) {
+      if (key === 'C') calcExpr = '';
+      else if (key === '=') {
+        try { calcExpr = String(Function('"use strict";return (' + calcExpr + ')')()); }
+        catch { calcExpr = 'خطأ'; }
+      } else {
+        calcExpr += key;
+      }
+      document.querySelectorAll('.calc-display').forEach(d => d.textContent = calcExpr || '0');
+    }
+
+    function executeAction(el) {
+      const action = el.getAttribute('data-action');
+      if (action === 'open') openApp(el.getAttribute('data-app'));
+      else if (action === 'close') closeWindow();
+      else if (action === 'recenter') recenterView();
+      else if (action === 'voice') openApp('voice');
+      else if (action === 'calc') handleCalc(el.getAttribute('data-key'));
+    }
+
+    // نظام النقر بالنظرة (Gaze Dwell Click - 1.4 ثانية)
+    let currentGazeTarget = null;
+    let gazeTimer = null;
+
+    function startGazeLoop() {
+      const leftEye = document.getElementById('eye-left');
+      setInterval(() => {
+        const rect = leftEye.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+
+        const el = document.elementFromPoint(centerX, centerY);
+        const target = el ? el.closest('.interactive-target') : null;
+
+        document.querySelectorAll('.app-icon').forEach(i => i.classList.remove('hovered'));
+        const reticles = document.querySelectorAll('.gaze-reticle');
+
+        if (target) {
+          if (target.classList.contains('app-icon')) target.classList.add('hovered');
+          reticles.forEach(r => r.classList.add('charging'));
+
+          if (currentGazeTarget !== target) {
+            currentGazeTarget = target;
+            clearTimeout(gazeTimer);
+            gazeTimer = setTimeout(() => {
+              executeAction(target);
+              currentGazeTarget = null;
+            }, 1400);
+          }
+        } else {
+          currentGazeTarget = null;
+          clearTimeout(gazeTimer);
+          reticles.forEach(r => r.classList.remove('charging'));
+        }
+      }, 150);
+    }
+
+    // زر التشغيل الرئيسي
+    document.getElementById('btn-enter').addEventListener('click', async () => {
+      // طلب ملء الشاشة وتدوير العرض أفقياً
+      try {
+        if (document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        }
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock('landscape').catch(() => {});
+        }
+      } catch (e) {}
+
+      // طلب إذن المستشعرات (مهم لبعض المتصفحات)
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        try { await DeviceOrientationEvent.requestPermission(); } catch (e) {}
+      }
+
+      document.getElementById('start-overlay').style.display = 'none';
+      buildSpatialUI();
+      updateClock();
+      await startCamera();
+      startHeadTracking();
+      initSpeech();
+      startGazeLoop();
+    });
+  </script>
+</body>
+</html>
