@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Orion Vision OS - Personal v3.1</title>
+  <title>Orion Vision OS - Personal v3.2</title>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
   <style>
     * {
@@ -93,7 +93,6 @@
       filter: brightness(0.98) contrast(1.06);
     }
 
-    /* طبقة رسم نقاط اليد */
     .hand-canvas {
       position: absolute;
       inset: 0;
@@ -136,16 +135,30 @@
     }
 
     .top-pill {
-      background: rgba(15, 23, 42, 0.65);
+      background: rgba(15, 23, 42, 0.68);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border: 1px solid rgba(255, 255, 255, 0.22);
       border-radius: 30px;
-      padding: 4px 14px;
+      padding: 4px 12px;
       display: flex;
       align-items: center;
-      gap: 8px;
-      font-size: 0.7rem;
+      gap: 7px;
+      font-size: 0.68rem;
+    }
+
+    .top-hand-btn {
+      background: rgba(16, 185, 129, 0.25);
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      color: #fff;
+      border-radius: 12px;
+      padding: 2px 8px;
+      font-size: 0.66rem;
+      cursor: pointer;
+    }
+
+    .top-hand-btn.active-mode {
+      background: rgba(16, 185, 129, 0.65);
     }
 
     .status-dot {
@@ -406,9 +419,9 @@
 <body>
 
   <div id="start-overlay">
-    <h1>Orion Vision OS v3.1</h1>
+    <h1>Orion Vision OS v3.2</h1>
     <p>
-      إصلاح تتبع اليد مع رسم نقاط السبابة والإبهام وحالة رصد اليد مباشرة على الشاشة.
+      جيروسكوب سلس بدون قفزات، زر تشغيل اليد في الشريط العلوي لسهولة الوصول، وحركة انسيابية للمؤشر.
     </p>
     <button id="btn-enter">تشغيل النظام وملء الشاشة</button>
   </div>
@@ -447,11 +460,12 @@
 
     const config = {
       ipd: Number(localStorage.getItem('orion_ipd') || 0),
-      sensitivity: Number(localStorage.getItem('orion_sens') || 2.4),
+      sensitivity: Number(localStorage.getItem('orion_sens') || 1.4),
       dwellMs: Number(localStorage.getItem('orion_dwell') || 1300)
     };
 
-    let baseAlpha = null, baseBeta = null, baseGamma = null;
+    let baseBeta = null, baseGamma = null;
+    let targetX = 0, targetY = 0;
     let smoothX = 0, smoothY = 0;
     let winOffsetX = 0, winOffsetY = 0;
     let noteText = localStorage.getItem('orion_notes') || 'ملاحظاتي الشخصية...';
@@ -460,16 +474,11 @@
     let calcExpr = '';
     let recognition = null;
 
-    // حالة تتبع اليد
     let handTrackingEnabled = false;
     let handsInstance = null;
     let handReady = false;
     let handLoopActive = false;
     let lastPinchTime = 0;
-
-    function shortestAngleDiff(a, b) {
-      return ((a - b + 540) % 360) - 180;
-    }
 
     function applyConfig() {
       document.documentElement.style.setProperty('--ipd-offset', `${config.ipd}px`);
@@ -490,6 +499,7 @@
             <span class="sys-time">--:--</span>
             <span>|</span>
             <span class="hand-status">اليد: مغلق</span>
+            <button class="top-hand-btn hand-toggle-btn interactive-target" data-action="toggle-hand">✋ اليد</button>
           </div>
 
           <div class="center-stage">
@@ -575,41 +585,30 @@
     function startHeadTracking() {
       window.addEventListener('deviceorientation', (e) => {
         if (e.beta === null || e.gamma === null) return;
-        const alpha = e.alpha ?? 0;
-
         if (baseBeta === null) {
-          baseAlpha = alpha;
           baseBeta = e.beta;
           baseGamma = e.gamma;
         }
-
-        const dAlpha = shortestAngleDiff(alpha, baseAlpha);
         const dBeta = e.beta - baseBeta;
         const dGamma = e.gamma - baseGamma;
 
-        const rawX = (dBeta * 0.7 + dAlpha * 0.35) * config.sensitivity;
-        const rawY = dGamma * config.sensitivity;
-
-        const targetX = Math.max(-130, Math.min(130, rawX));
-        const targetY = Math.max(-85, Math.min(85, rawY));
-
-        smoothX += (targetX - smoothX) * 0.22;
-        smoothY += (targetY - smoothY) * 0.22;
-
-        document.querySelectorAll('.spatial-world').forEach(world => {
-          world.style.transform = `translate3d(${-smoothX.toFixed(1)}px, ${smoothY.toFixed(1)}px, 0)`;
-        });
+        targetX = Math.max(-75, Math.min(75, dBeta * config.sensitivity));
+        targetY = Math.max(-55, Math.min(55, dGamma * config.sensitivity));
       });
     }
 
     function recenterView() {
-      baseAlpha = null;
       baseBeta = null;
       baseGamma = null;
+      targetX = 0;
+      targetY = 0;
       smoothX = 0;
       smoothY = 0;
       winOffsetX = 0;
       winOffsetY = 0;
+      document.querySelectorAll('.spatial-world').forEach(world => {
+        world.style.transform = 'translate3d(0px, 0px, 0)';
+      });
       applyWindowTransform();
       showToast('تم توسيط الشاشة والنافذة');
     }
@@ -633,8 +632,8 @@
 
     async function initHandsModel() {
       if (typeof Hands === 'undefined') {
-        setHandStatus('اليد: فشل تحميل المكتبة');
-        showToast('تعذر تحميل مكتبة MediaPipe Hands، تحقق من الإنترنت');
+        setHandStatus('اليد: فشل التحميل');
+        showToast('تعذر تحميل مكتبة اليد');
         return false;
       }
 
@@ -655,8 +654,8 @@
         setHandStatus('اليد: يبحث عن يد');
         return true;
       } catch (err) {
-        setHandStatus('اليد: خطأ تهيئة');
-        showToast('حدث خطأ أثناء تهيئة تتبع اليد');
+        setHandStatus('اليد: خطأ');
+        showToast('تعذر تهيئة تتبع اليد');
         return false;
       }
     }
@@ -687,7 +686,7 @@
         setHandStatus('اليد: يبحث عن يد');
       }
 
-      showToast('وجّه يدك أمام الكاميرا الخلفية، وقرّب الإبهام والسبابة للنقر');
+      showToast('وجّه يدك أمام الكاميرا الخلفية وقرّب الإبهام والسبابة للنقر');
       if (!handLoopActive) {
         handLoopActive = true;
         processHandFrame();
@@ -706,7 +705,7 @@
         } catch (e) {}
       }
       if (handTrackingEnabled) {
-        setTimeout(processHandFrame, 120);
+        setTimeout(processHandFrame, 130);
       } else {
         handLoopActive = false;
       }
@@ -734,7 +733,6 @@
       const eyeEl = document.getElementById('eye-left');
       const rect = eyeEl.getBoundingClientRect();
 
-      // تحويل إحداثيات الكاميرا الخلفية مباشرة إلى الشاشة
       const nx = indexTip.x * rect.width;
       const ny = indexTip.y * rect.height;
       const tx = thumbTip.x * rect.width;
@@ -744,7 +742,6 @@
         const ctx = canvas.getContext('2d');
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        // رسم خط بين السبابة والإبهام
         ctx.beginPath();
         ctx.moveTo(nx, ny);
         ctx.lineTo(tx, ty);
@@ -752,7 +749,6 @@
         ctx.lineWidth = 2;
         ctx.stroke();
 
-        // رسم نقطتي السبابة والإبهام
         ctx.fillStyle = '#38bdf8';
         ctx.beginPath();
         ctx.arc(nx, ny, 5, 0, Math.PI * 2);
@@ -898,8 +894,8 @@
               <div style="display:flex;justify-content:space-between;align-items:center;">
                 <span>حساسية الجيروسكوب: <b>${config.sensitivity.toFixed(1)}</b></span>
                 <div>
-                  <button class="mini-btn interactive-target" data-action="cfg" data-k="sens" data-v="-0.3">-</button>
-                  <button class="mini-btn interactive-target" data-action="cfg" data-k="sens" data-v="0.3">+</button>
+                  <button class="mini-btn interactive-target" data-action="cfg" data-k="sens" data-v="-0.2">-</button>
+                  <button class="mini-btn interactive-target" data-action="cfg" data-k="sens" data-v="0.2">+</button>
                 </div>
               </div>
               <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -966,7 +962,7 @@
     function adjustSetting(k, delta) {
       delta = Number(delta);
       if (k === 'ipd') config.ipd = Math.max(-40, Math.min(40, config.ipd + delta));
-      if (k === 'sens') config.sensitivity = Number(Math.max(0.8, Math.min(4.5, config.sensitivity + delta)).toFixed(1));
+      if (k === 'sens') config.sensitivity = Number(Math.max(0.6, Math.min(3.5, config.sensitivity + delta)).toFixed(1));
       if (k === 'dwell') config.dwellMs = Math.max(600, Math.min(3000, config.dwellMs + delta));
       applyConfig();
       openApp('settings');
@@ -987,9 +983,19 @@
     let currentGazeTarget = null;
     let gazeStartTime = null;
 
-    function startGazeLoop() {
+    function startMainLoop() {
       const leftEye = document.getElementById('eye-left');
-      setInterval(() => {
+
+      function frame(now) {
+        // تنعيم حركة الجيروسكوب بانسيابية
+        smoothX += (targetX - smoothX) * 0.14;
+        smoothY += (targetY - smoothY) * 0.14;
+
+        document.querySelectorAll('.spatial-world').forEach(world => {
+          world.style.transform = `translate3d(${-smoothX.toFixed(1)}px, ${smoothY.toFixed(1)}px, 0)`;
+        });
+
+        // فحص مؤشر النظرة في منتصف العين اليسرى
         const rect = leftEye.getBoundingClientRect();
         const centerX = rect.left + rect.width / 2;
         const centerY = rect.top + rect.height / 2;
@@ -1005,10 +1011,10 @@
 
           if (currentGazeTarget !== target) {
             currentGazeTarget = target;
-            gazeStartTime = performance.now();
+            gazeStartTime = now;
           }
 
-          const elapsed = performance.now() - gazeStartTime;
+          const elapsed = now - gazeStartTime;
           const ratio = Math.min(1, elapsed / config.dwellMs);
           const deg = `${Math.floor(ratio * 360)}deg`;
           progresses.forEach(p => p.style.setProperty('--progress', deg));
@@ -1024,7 +1030,11 @@
           gazeStartTime = null;
           progresses.forEach(p => p.style.setProperty('--progress', '0deg'));
         }
-      }, 60);
+
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
     }
 
     document.getElementById('btn-enter').addEventListener('click', async () => {
@@ -1047,7 +1057,7 @@
       await startCamera();
       startHeadTracking();
       initSpeech();
-      startGazeLoop();
+      startMainLoop();
     });
   </script>
 </body>
