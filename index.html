@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Orion Vision OS - Personal v3</title>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <title>Orion Vision OS - Personal v3.1</title>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
   <style>
     * {
       box-sizing: border-box;
@@ -90,13 +90,23 @@
       height: 100%;
       object-fit: cover;
       z-index: 1;
-      filter: brightness(0.96) contrast(1.06);
+      filter: brightness(0.98) contrast(1.06);
+    }
+
+    /* طبقة رسم نقاط اليد */
+    .hand-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 3;
+      pointer-events: none;
     }
 
     .spatial-world {
       position: absolute;
       inset: 0;
-      z-index: 2;
+      z-index: 4;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -126,7 +136,7 @@
     }
 
     .top-pill {
-      background: rgba(15, 23, 42, 0.6);
+      background: rgba(15, 23, 42, 0.65);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border: 1px solid rgba(255, 255, 255, 0.22);
@@ -134,8 +144,8 @@
       padding: 4px 14px;
       display: flex;
       align-items: center;
-      gap: 9px;
-      font-size: 0.72rem;
+      gap: 8px;
+      font-size: 0.7rem;
     }
 
     .status-dot {
@@ -169,7 +179,7 @@
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 11px;
-      background: rgba(15, 23, 42, 0.48);
+      background: rgba(15, 23, 42, 0.5);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       border: 1px solid rgba(255, 255, 255, 0.24);
@@ -212,7 +222,7 @@
       display: none;
       width: 94%;
       height: 185px;
-      background: rgba(15, 23, 42, 0.8);
+      background: rgba(15, 23, 42, 0.82);
       backdrop-filter: blur(22px);
       -webkit-backdrop-filter: blur(22px);
       border: 1px solid rgba(255, 255, 255, 0.28);
@@ -308,7 +318,7 @@
     }
 
     .bottom-dock {
-      background: rgba(15, 23, 42, 0.62);
+      background: rgba(15, 23, 42, 0.65);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border: 1px solid rgba(255, 255, 255, 0.22);
@@ -334,7 +344,6 @@
       border-color: #34d399;
     }
 
-    /* مؤشر النظرة + مؤشر اليد */
     .gaze-reticle {
       position: absolute;
       top: 50%;
@@ -360,19 +369,19 @@
     .hand-cursor {
       display: none;
       position: absolute;
-      width: 20px;
-      height: 20px;
+      width: 22px;
+      height: 22px;
       border-radius: 50%;
       border: 2px solid #34d399;
-      background: rgba(52, 211, 153, 0.25);
+      background: rgba(52, 211, 153, 0.28);
       transform: translate(-50%, -50%);
-      z-index: 11;
+      z-index: 12;
       pointer-events: none;
-      box-shadow: 0 0 12px rgba(52, 211, 153, 0.8);
+      box-shadow: 0 0 14px rgba(52, 211, 153, 0.9);
     }
 
     .hand-cursor.pinching {
-      background: rgba(251, 191, 36, 0.65);
+      background: rgba(251, 191, 36, 0.75);
       border-color: #fbbf24;
       transform: translate(-50%, -50%) scale(0.75);
     }
@@ -380,13 +389,13 @@
     .voice-toast {
       position: absolute;
       bottom: 46px;
-      background: rgba(0, 0, 0, 0.8);
+      background: rgba(0, 0, 0, 0.82);
       border: 1px solid rgba(147, 197, 253, 0.35);
       padding: 4px 12px;
       border-radius: 12px;
       font-size: 0.68rem;
       color: #93c5fd;
-      z-index: 9;
+      z-index: 11;
       opacity: 0;
       transition: opacity 0.25s;
       max-width: 85%;
@@ -397,9 +406,9 @@
 <body>
 
   <div id="start-overlay">
-    <h1>Orion Vision OS v3</h1>
+    <h1>Orion Vision OS v3.1</h1>
     <p>
-      نسخة شخصية متوازنة: جيروسكوب ثلاثي المحاور بسلاسة، تتبع يد وإيماءة قرص (Pinch) اختيارية، ضبط عدسات، ومساعد صوتي مجاني.
+      إصلاح تتبع اليد مع رسم نقاط السبابة والإبهام وحالة رصد اليد مباشرة على الشاشة.
     </p>
     <button id="btn-enter">تشغيل النظام وملء الشاشة</button>
   </div>
@@ -407,6 +416,7 @@
   <div id="vr-container">
     <div class="eye-viewport" id="eye-left">
       <video class="camera-feed" autoplay playsinline muted></video>
+      <canvas class="hand-canvas"></canvas>
       <div class="gaze-reticle"><div class="gaze-progress"></div></div>
       <div class="hand-cursor"></div>
       <div class="voice-toast"></div>
@@ -415,6 +425,7 @@
 
     <div class="eye-viewport" id="eye-right">
       <video class="camera-feed" autoplay playsinline muted></video>
+      <canvas class="hand-canvas"></canvas>
       <div class="gaze-reticle"><div class="gaze-progress"></div></div>
       <div class="hand-cursor"></div>
       <div class="voice-toast"></div>
@@ -440,7 +451,6 @@
       dwellMs: Number(localStorage.getItem('orion_dwell') || 1300)
     };
 
-    // حالة الجيروسكوب السلس (360° alpha + beta + gamma)
     let baseAlpha = null, baseBeta = null, baseGamma = null;
     let smoothX = 0, smoothY = 0;
     let winOffsetX = 0, winOffsetY = 0;
@@ -453,12 +463,12 @@
     // حالة تتبع اليد
     let handTrackingEnabled = false;
     let handsInstance = null;
+    let handReady = false;
     let handLoopActive = false;
     let lastPinchTime = 0;
 
     function shortestAngleDiff(a, b) {
-      let diff = ((a - b + 540) % 360) - 180;
-      return diff;
+      return ((a - b + 540) % 360) - 180;
     }
 
     function applyConfig() {
@@ -466,6 +476,10 @@
       localStorage.setItem('orion_ipd', config.ipd);
       localStorage.setItem('orion_sens', config.sensitivity);
       localStorage.setItem('orion_dwell', config.dwellMs);
+    }
+
+    function setHandStatus(text) {
+      document.querySelectorAll('.hand-status').forEach(el => el.textContent = text);
     }
 
     function buildSpatialUI() {
@@ -512,6 +526,25 @@
         `;
       });
       applyConfig();
+      resizeHandCanvases();
+    }
+
+    function resizeHandCanvases() {
+      document.querySelectorAll('.eye-viewport').forEach(eye => {
+        const canvas = eye.querySelector('.hand-canvas');
+        if (canvas) {
+          canvas.width = eye.clientWidth;
+          canvas.height = eye.clientHeight;
+        }
+      });
+    }
+    window.addEventListener('resize', resizeHandCanvases);
+
+    function clearHandCanvas() {
+      document.querySelectorAll('.hand-canvas').forEach(canvas => {
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      });
     }
 
     function updateClock() {
@@ -524,7 +557,11 @@
     async function startCamera() {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 640 },
+            height: { ideal: 480 }
+          },
           audio: false
         });
         document.querySelectorAll('.camera-feed').forEach(video => {
@@ -535,7 +572,6 @@
       }
     }
 
-    // جيروسكوب ثلاثي المحاور + تنعيم سلس
     function startHeadTracking() {
       window.addEventListener('deviceorientation', (e) => {
         if (e.beta === null || e.gamma === null) return;
@@ -551,14 +587,12 @@
         const dBeta = e.beta - baseBeta;
         const dGamma = e.gamma - baseGamma;
 
-        // دمج الحركة الأفقية (alpha/beta) والعمودية (gamma) بسلاسة
         const rawX = (dBeta * 0.7 + dAlpha * 0.35) * config.sensitivity;
         const rawY = dGamma * config.sensitivity;
 
         const targetX = Math.max(-130, Math.min(130, rawX));
         const targetY = Math.max(-85, Math.min(85, rawY));
 
-        // تنعيم (Lerp) لمنع الاهتزاز
         smoothX += (targetX - smoothX) * 0.22;
         smoothY += (targetY - smoothY) * 0.22;
 
@@ -597,39 +631,63 @@
       });
     }
 
-    // تتبع اليدين عبر MediaPipe Hands + إيماءة القرص (Pinch)
-    async function toggleHandTracking() {
-      handTrackingEnabled = !handTrackingEnabled;
-      document.querySelectorAll('.hand-status').forEach(el => {
-        el.textContent = handTrackingEnabled ? 'اليد: نشط' : 'اليد: مغلق';
-      });
-      document.querySelectorAll('.hand-toggle-btn').forEach(btn => {
-        btn.classList.toggle('active-mode', handTrackingEnabled);
-      });
-      document.querySelectorAll('.hand-cursor').forEach(c => {
-        c.style.display = handTrackingEnabled ? 'block' : 'none';
-      });
-
-      if (!handTrackingEnabled) {
-        handLoopActive = false;
-        showToast('تم إيقاف تتبع اليد لتوفير الطاقة');
-        return;
+    async function initHandsModel() {
+      if (typeof Hands === 'undefined') {
+        setHandStatus('اليد: فشل تحميل المكتبة');
+        showToast('تعذر تحميل مكتبة MediaPipe Hands، تحقق من الإنترنت');
+        return false;
       }
 
-      if (!handsInstance && typeof Hands !== 'undefined') {
+      setHandStatus('اليد: جارٍ التحميل...');
+      try {
         handsInstance = new Hands({
-          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}`
         });
         handsInstance.setOptions({
           maxNumHands: 1,
           modelComplexity: 0,
-          minDetectionConfidence: 0.6,
-          minTrackingConfidence: 0.5
+          minDetectionConfidence: 0.5,
+          minTrackingConfidence: 0.45
         });
         handsInstance.onResults(onHandResults);
+        await handsInstance.initialize();
+        handReady = true;
+        setHandStatus('اليد: يبحث عن يد');
+        return true;
+      } catch (err) {
+        setHandStatus('اليد: خطأ تهيئة');
+        showToast('حدث خطأ أثناء تهيئة تتبع اليد');
+        return false;
+      }
+    }
+
+    async function toggleHandTracking() {
+      handTrackingEnabled = !handTrackingEnabled;
+      document.querySelectorAll('.hand-toggle-btn').forEach(btn => {
+        btn.classList.toggle('active-mode', handTrackingEnabled);
+      });
+
+      if (!handTrackingEnabled) {
+        handLoopActive = false;
+        clearHandCanvas();
+        document.querySelectorAll('.hand-cursor').forEach(c => c.style.display = 'none');
+        setHandStatus('اليد: مغلق');
+        showToast('تم إيقاف تتبع اليد');
+        return;
       }
 
-      showToast('تم تشغيل تتبع اليد: قرّب الإبهام والسبابة للنقر');
+      if (!handReady) {
+        const ok = await initHandsModel();
+        if (!ok) {
+          handTrackingEnabled = false;
+          document.querySelectorAll('.hand-toggle-btn').forEach(btn => btn.classList.remove('active-mode'));
+          return;
+        }
+      } else {
+        setHandStatus('اليد: يبحث عن يد');
+      }
+
+      showToast('وجّه يدك أمام الكاميرا الخلفية، وقرّب الإبهام والسبابة للنقر');
       if (!handLoopActive) {
         handLoopActive = true;
         processHandFrame();
@@ -637,50 +695,92 @@
     }
 
     async function processHandFrame() {
-      if (!handTrackingEnabled || !handsInstance) {
+      if (!handTrackingEnabled || !handsInstance || !handReady) {
         handLoopActive = false;
         return;
       }
       const video = document.querySelector('.camera-feed');
-      if (video && video.readyState >= 2) {
-        try { await handsInstance.send({ image: video }); } catch (e) {}
+      if (video && video.readyState >= 2 && video.videoWidth > 0) {
+        try {
+          await handsInstance.send({ image: video });
+        } catch (e) {}
       }
-      setTimeout(processHandFrame, 140);
+      if (handTrackingEnabled) {
+        setTimeout(processHandFrame, 120);
+      } else {
+        handLoopActive = false;
+      }
     }
 
     function onHandResults(results) {
       if (!handTrackingEnabled) return;
       const cursors = document.querySelectorAll('.hand-cursor');
+
       if (!results.multiHandLandmarks || !results.multiHandLandmarks.length) {
-        cursors.forEach(c => c.classList.remove('pinching'));
+        setHandStatus('اليد: يبحث عن يد');
+        clearHandCanvas();
+        cursors.forEach(c => {
+          c.style.display = 'none';
+          c.classList.remove('pinching');
+        });
         return;
       }
 
+      setHandStatus('اليد: مرصودة ✓');
       const lm = results.multiHandLandmarks[0];
       const indexTip = lm[8];
       const thumbTip = lm[4];
 
-      // تحويل إحداثيات اليد داخل نصف الشاشة (كل عين)
       const eyeEl = document.getElementById('eye-left');
       const rect = eyeEl.getBoundingClientRect();
-      const nx = (1 - indexTip.x) * rect.width;
+
+      // تحويل إحداثيات الكاميرا الخلفية مباشرة إلى الشاشة
+      const nx = indexTip.x * rect.width;
       const ny = indexTip.y * rect.height;
+      const tx = thumbTip.x * rect.width;
+      const ty = thumbTip.y * rect.height;
+
+      document.querySelectorAll('.hand-canvas').forEach(canvas => {
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // رسم خط بين السبابة والإبهام
+        ctx.beginPath();
+        ctx.moveTo(nx, ny);
+        ctx.lineTo(tx, ty);
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // رسم نقطتي السبابة والإبهام
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(nx, ny, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(tx, ty, 5, 0, Math.PI * 2);
+        ctx.fill();
+      });
 
       cursors.forEach(c => {
+        c.style.display = 'block';
         c.style.left = `${nx}px`;
         c.style.top = `${ny}px`;
       });
 
       const dist = Math.hypot(indexTip.x - thumbTip.x, indexTip.y - thumbTip.y);
-      const isPinching = dist < 0.055;
+      const isPinching = dist < 0.075;
       cursors.forEach(c => c.classList.toggle('pinching', isPinching));
 
-      if (isPinching && performance.now() - lastPinchTime > 900) {
+      if (isPinching && performance.now() - lastPinchTime > 950) {
         const hit = document.elementFromPoint(rect.left + nx, rect.top + ny);
         const target = hit ? hit.closest('.interactive-target') : null;
         if (target) {
           lastPinchTime = performance.now();
           executeAction(target);
+          showToast('تم النقر باليد ✓');
         }
       }
     }
@@ -690,7 +790,7 @@
         t.textContent = msg;
         t.style.opacity = '1';
         clearTimeout(t._toastTimer);
-        t._toastTimer = setTimeout(() => { t.style.opacity = '0'; }, 3000);
+        t._toastTimer = setTimeout(() => { t.style.opacity = '0'; }, 3200);
       });
     }
 
